@@ -24,5 +24,8 @@ sim_user: build
 wave:
 	@$(GTKWAVE) sim/waves.vcd sim/gtkwave.gtkw &
 
+plot:
+	@python3 tools/plot_vcd.py
+
 clean:
-	rm -rf build rtz.log rtz_user.log sim/waves.vcd
+	rm -rf build rtz.log rtz_user.log sim/waves.vcd sim/waves.png
