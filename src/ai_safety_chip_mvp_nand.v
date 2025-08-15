@@ -22,8 +22,9 @@ module zero_detect_nand8 (output zero, input [7:0] x);
 endmodule
 module majority3_nand (output y, input a,b,c); wire ab,ac,bc,t; nand_and AND1(ab,a,b); nand_and AND2(ac,a,c); nand_and AND3(bc,b,c); nand_or OR1(t,ab,ac); nand_or OR2(y,t,bc); endmodule
 
-module ai_safety_chip_mvp_nand
-(
+module ai_safety_chip_mvp_nand #(
+  parameter integer COUNTER_INIT = 32
+)(
   input  wire        clk,
   input  wire        reset,
   input  wire        stress_signal,
@@ -38,7 +39,7 @@ module ai_safety_chip_mvp_nand
 
   reg [7:0] counter;
   always @(posedge clk or posedge reset) begin
-    if (reset)       counter <= 8'd32;
+    if (reset)       counter <= COUNTER_INIT[7:0];
     else if (commit_q && counter != 8'd0) counter <= counter - 8'd1;
   end
 

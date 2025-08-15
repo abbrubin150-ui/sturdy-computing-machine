@@ -8,6 +8,12 @@ module nand_nor (output y, input a, b); wire o; nand_or OR1(o, a, b); nand_not N
 module nand_mux2 (output y, input s, a, b); wire ns,t1,t2,t3; nand_not N0(ns, s); nand (t1, ns, a); nand (t2, s,  b); nand (t3, t1, t2); nand_not N1(y, t3); endmodule
 module sr_latch_nand (output Q, output Qn, input S_n, input R_n); nand (Q,  S_n, Qn); nand (Qn, R_n, Q ); endmodule
 module write_once_latch_nand (output Q, output Qn, input set_hi); wire S_n,VCC; assign VCC=1'b1; nand_not INV(S_n,set_hi); sr_latch_nand L(Q,Qn,S_n,VCC); endmodule
+module write_once_latch_nand_rst (output Q, output Qn, input set_hi, input reset);
+  wire S_n, R_n;
+  nand_not INV_S(S_n, set_hi);   // set
+  nand_not INV_R(R_n, reset);    // reset (active-high)
+  sr_latch_nand L(Q, Qn, S_n, R_n);
+endmodule
 module zero_detect_nand8 (output zero, input [7:0] x);
   wire o01, o23, o45, o67, o0123, o4567, any1;
   nand_or  OR01(o01, x[0], x[1]); nand_or  OR23(o23, x[2], x[3]); nand_or  OR45(o45, x[4], x[5]); nand_or  OR67(o67, x[6], x[7]);
@@ -28,7 +34,7 @@ module ai_safety_chip_mvp_nand
 );
   wire pre_commit;         // AND(stress, checks_ok)
   nand_and PRE(pre_commit, stress_signal, checks_ok);
-  wire commit_q, commit_qn; write_once_latch_nand COMMIT(commit_q, commit_qn, pre_commit);
+  wire commit_q, commit_qn; write_once_latch_nand_rst COMMIT(commit_q, commit_qn, pre_commit, reset);
 
   reg [7:0] counter;
   always @(posedge clk or posedge reset) begin
@@ -50,10 +56,10 @@ module ai_safety_chip_mvp_nand
   wire destroy_event_or, destroy_q, destroy_qn, z_or_g;
   nand_or OR_ZG(z_or_g, zero_hit, guard_fail);
   assign destroy_event_or = z_or_g;
-  write_once_latch_nand DESTROY(destroy_q, destroy_qn, destroy_event_or);
+  write_once_latch_nand_rst DESTROY(destroy_q, destroy_qn, destroy_event_or, reset);
 
   wire cycle_q, cycle_qn;
-  write_once_latch_nand CYCLE(cycle_q, cycle_qn, destroy_q);
+  write_once_latch_nand_rst CYCLE(cycle_q, cycle_qn, destroy_q, reset);
 
   wire n_commit, n_zero, and_n;
   nand_not N1(n_commit, commit_q);
