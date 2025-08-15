@@ -2,6 +2,7 @@
 IVERILOG ?= iverilog
 VVP      ?= vvp
 GTKWAVE  ?= gtkwave
+N ?= 32
 
 SRC_MVP  = src/ai_safety_chip_mvp_nand.v
 TB_MVP   = sim/tb_rtz_safety.v
@@ -14,7 +15,9 @@ build:
 	@mkdir -p build
 
 sim_mvp: build
-	@$(IVERILOG) -o build/rtz_mvp.vvp $(SRC_MVP) $(TB_MVP)
+	@$(IVERILOG) -o build/rtz_mvp.vvp \
+		-P ai_safety_chip_mvp_nand.COUNTER_INIT=$(N) \
+		$(SRC_MVP) $(TB_MVP)
 	@$(VVP) build/rtz_mvp.vvp | tee rtz.log
 
 sim_user: build

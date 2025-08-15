@@ -17,6 +17,11 @@ make sim_mvp            # or make sim_user
 make plot               # writes sim/waves.png
 ```
 
+## Change N at build time
+```bash
+make sim_mvp N=100
+```
+
 Artifacts:
 - Log: `rtz.log` (MVP) / `rtz_user.log` (USER)
 - Waveform: `sim/waves.vcd` (for both)
