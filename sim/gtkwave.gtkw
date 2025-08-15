@@ -1,0 +1,13 @@
+[*] GTKWave Analyzer v3.3.100
+[dumpfile] sim/waves.vcd
+@28
+ai_safety_chip_mvp_nand_tb.DUT.commit_q
+ai_safety_chip_mvp_nand_tb.DUT.counter[7:0]
+ai_safety_chip_mvp_nand_tb.DUT.zero_hit
+ai_safety_chip_mvp_nand_tb.DUT.destroy_q
+ai_safety_chip_mvp_nand_tb.ai_enable
+ai_safety_chip_mvp_nand_tb.emergency_stop
+ai_safety_chip_mvp_nand_tb.cycle_request
+ai_safety_chip_mvp_nand_tb.stress
+ai_safety_chip_mvp_nand_tb.checks_ok
+ai_safety_chip_mvp_nand_tb.ai_activity[7:0]

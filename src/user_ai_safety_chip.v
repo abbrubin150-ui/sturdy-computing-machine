@@ -1,0 +1,65 @@
+`timescale 1ns/1ps
+/* ---------- (User) file: identical structure to provided snippet ---------- */
+module nand_not (output y, input a); nand (y, a, a); endmodule
+module nand_and (output y, input a, b); wire t; nand (t, a, b); nand (y, t, t); endmodule
+module nand_or  (output y, input a, b); wire na, nb; nand (na, a, a); nand (nb, b, b); nand (y, na, nb); endmodule
+module nand_xor (output y, input a, b); wire d, e, f; nand (d, a, b); nand (e, a, d); nand (f, b, d); nand (y, e, f); endmodule
+module nand_nor (output y, input a, b); wire o; nand_or OR1(o, a, b); nand_not NOT1(y, o); endmodule
+module nand_mux2 (output y, input s, a, b); wire ns,t1,t2,t3; nand_not N0(ns, s); nand (t1, ns, a); nand (t2, s,  b); nand (t3, t1, t2); nand_not N1(y, t3); endmodule
+module sr_latch_nand (output Q, output Qn, input S_n, input R_n); nand (Q,  S_n, Qn); nand (Qn, R_n, Q ); endmodule
+module write_once_latch_nand (output Q, output Qn, input set_hi); wire S_n,VCC; assign VCC=1'b1; nand_not INV(S_n,set_hi); sr_latch_nand L(Q,Qn,S_n,VCC); endmodule
+module zero_detect_nand8 (output zero, input [7:0] x);
+  wire o01, o23, o45, o67, o0123, o4567, any1;
+  nand_or  OR01(o01, x[0], x[1]); nand_or  OR23(o23, x[2], x[3]); nand_or  OR45(o45, x[4], x[5]); nand_or  OR67(o67, x[6], x[7]);
+  nand_or OR0123(o0123, o01, o23); nand_or OR4567(o4567, o45, o67); nand_or ORALL(any1, o0123, o4567); nand_not NOTZ(zero, any1);
+endmodule
+module majority3_nand (output y, input a, b, c); wire ab, ac, bc, t; nand_and AND1(ab, a, b); nand_and AND2(ac, a, c); nand_and AND3(bc, b, c); nand_or  OR1(t, ab, ac); nand_or  OR2(y, t,  bc); endmodule
+
+module ai_safety_chip_mvp_nand
+(
+  input  wire        clk,
+  input  wire        reset,
+  input  wire        stress_signal,
+  input  wire        checks_ok,
+  input  wire [7:0]  ai_activity,
+  output wire        ai_enable,
+  output wire        emergency_stop,
+  output wire        cycle_request
+);
+  wire pre_commit;         // AND(stress, checks_ok)
+  nand_and PRE(pre_commit, stress_signal, checks_ok);
+  wire commit_q, commit_qn; write_once_latch_nand COMMIT(commit_q, commit_qn, pre_commit);
+
+  reg [7:0] counter;
+  always @(posedge clk or posedge reset) begin
+    if (reset)       counter <= 8'd100;
+    else if (commit_q && counter != 8'd0) counter <= counter - 8'd1;
+  end
+
+  wire zero_hit; zero_detect_nand8 ZD(zero_hit, counter);
+
+  wire activity_high, running, guard_fail;
+  wire u6or7, any_lower;
+  nand_or  ORH(u6or7, ai_activity[7], ai_activity[6]);
+  nand_or  ORL(any_lower, ai_activity[5]|ai_activity[4]|ai_activity[3],
+                           ai_activity[2]|ai_activity[1]|ai_activity[0]);
+  nand_and ANDH(activity_high, u6or7, any_lower);
+  nand_not NOTRUNOFF(running, commit_qn);
+  nand_and GF(guard_fail, activity_high, running);
+
+  wire destroy_event_or, destroy_q, destroy_qn, z_or_g;
+  nand_or OR_ZG(z_or_g, zero_hit, guard_fail);
+  assign destroy_event_or = z_or_g;
+  write_once_latch_nand DESTROY(destroy_q, destroy_qn, destroy_event_or);
+
+  wire cycle_q, cycle_qn;
+  write_once_latch_nand CYCLE(cycle_q, cycle_qn, destroy_q);
+
+  wire n_commit, n_zero, and_n;
+  nand_not N1(n_commit, commit_q);
+  nand_not N2(n_zero,   zero_hit);
+  nand_and A1(and_n, n_commit, n_zero);
+  assign ai_enable     = and_n;
+  assign emergency_stop = destroy_q;
+  assign cycle_request  = cycle_q;
+endmodule
