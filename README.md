@@ -10,6 +10,13 @@ make clean && make sim_user   # build & run tests for the user-provided core
 make wave                     # open waveform (if GTKWave installed)
 ```
 
+## How to plot waveforms without GUI
+```bash
+pip install -r requirements-dev.txt
+make sim_mvp            # or make sim_user
+make plot               # writes sim/waves.png
+```
+
 Artifacts:
 - Log: `rtz.log` (MVP) / `rtz_user.log` (USER)
 - Waveform: `sim/waves.vcd` (for both)
