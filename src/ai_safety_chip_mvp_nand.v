@@ -22,8 +22,28 @@ module zero_detect_nand8 (output zero, input [7:0] x);
 endmodule
 module majority3_nand (output y, input a,b,c); wire ab,ac,bc,t; nand_and AND1(ab,a,b); nand_and AND2(ac,a,c); nand_and AND3(bc,b,c); nand_or OR1(t,ab,ac); nand_or OR2(y,t,bc); endmodule
 
+// Detects "high activity" when a top bit (b7 or b6) is asserted together with
+// any of the lower six bits. This definition is shared across implementations
+// to avoid divergence in safety behaviour.
+module activity_high_detect_nand (
+  output activity_high,
+  input  [7:0] ai_activity
+);
+  wire upper_any;
+  wire lower54, lower32, lower10;
+  wire lower5432, lower_any;
+
+  nand_or ORH(upper_any, ai_activity[7], ai_activity[6]);
+  nand_or OR54(lower54, ai_activity[5], ai_activity[4]);
+  nand_or OR32(lower32, ai_activity[3], ai_activity[2]);
+  nand_or OR10(lower10, ai_activity[1], ai_activity[0]);
+  nand_or OR5432(lower5432, lower54, lower32);
+  nand_or ORLOWER(lower_any, lower5432, lower10);
+  nand_and ANDH(activity_high, upper_any, lower_any);
+endmodule
+
 module ai_safety_chip_mvp_nand #(
-  parameter integer COUNTER_INIT = 32
+  parameter [7:0] COUNTER_INIT = 8'd32
 )(
   input  wire        clk,
   input  wire        reset,
@@ -38,20 +58,42 @@ module ai_safety_chip_mvp_nand #(
   wire commit_q, commit_qn; write_once_latch_nand_rst COMMIT(commit_q, commit_qn, pre_commit, reset);
 
   reg [7:0] counter;
+  reg [7:0] prev_counter;
+
+  initial begin
+    if (^COUNTER_INIT === 1'bx) begin
+      $fatal(1, "COUNTER_INIT contains unknown bits (must be 8'h00-8'hFF)");
+    end
+  end
+
   always @(posedge clk or posedge reset) begin
     if (reset)       counter <= COUNTER_INIT[7:0];
     else if (commit_q && counter != 8'd0) counter <= counter - 8'd1;
   end
 
+  always @(posedge clk or posedge reset) begin
+    if (reset) begin
+      prev_counter <= COUNTER_INIT[7:0];
+    end else begin
+      if (commit_q && counter > prev_counter) begin
+        $fatal(1, "Counter increased while commit is active (possible underflow)");
+      end
+      prev_counter <= counter;
+    end
+  end
+
   wire zero_hit; zero_detect_nand8 ZD(zero_hit, counter);
 
+  always @(posedge clk) begin
+    if (!reset && commit_q && counter == 8'd0) begin
+      if (!zero_hit) begin
+        $fatal(1, "Zero detector must assert when counter reaches zero");
+      end
+    end
+  end
+
   wire activity_high, running, guard_fail;
-  wire u6or7, low_or1, low_or2, low_any;
-  nand_or  ORH(u6or7, ai_activity[7], ai_activity[6]);
-  nand_or ORL1(low_or1, ai_activity[5], ai_activity[4]);
-  nand_or ORL2(low_or2, ai_activity[3], ai_activity[2]);
-  nand_or ORL3(low_any, low_or1, low_or2);
-  nand_and ANDH(activity_high, u6or7, low_any);
+  activity_high_detect_nand ACT(activity_high, ai_activity);
   nand_not NOTRUNOFF(running, commit_qn);
   nand_and GF(guard_fail, activity_high, running);
 
